@@ -190,7 +190,90 @@
     const STORAGE_KEY_GEN_PARAMS = 'risutalk_gen_params_v1';
     const STORAGE_KEY_DRAFTS = 'risutalk_drafts_v1';
     const STORAGE_KEY_TALK_READER = 'risutalk_talk_reader_v1';
+    const STORAGE_KEY_HOME_APP_ORDER = 'risutalk_home_app_order';
     const CATEGORY_COLORS = ['#6366F1', '#EC4899', '#10B981', '#F59E0B', '#3B82F6', '#8B5CF6', '#EF4444', '#14B8A6'];
+
+    const HOME_APP_CATALOG = [
+        { id: 'messages', label: '메시지', icon: 'message', iconSize: 28, squircleStyle: 'background:#3b82f6;' },
+        { id: 'talk', label: '대화', icon: 'theater', iconSize: 28, squircleStyle: 'background:#ec4899;' },
+        { id: 'phone', label: '전화', icon: 'phone', iconSize: 28, squircleStyle: 'background:#10b981;' },
+        { id: 'contacts', label: '연락처', icon: 'contacts', iconSize: 28, squircleStyle: 'background:#8b5cf6;' },
+        { id: 'gallery', label: '갤러리', icon: 'gallery', iconSize: 28, squircleStyle: 'background:#06b6d4;' },
+        { id: 'sumone', label: '커플문답', icon: 'heart', iconSize: 28, squircleStyle: 'background:#fb923c;' },
+        { id: 'feed', label: 'RisuGram', icon: 'camera', iconSize: 28, squircleStyle: 'background:#e1306c;' },
+        { id: 'rix', label: 'riX', icon: 'rix', iconSize: 26, squircleStyle: 'background:linear-gradient(145deg, #18181b 0%, #09090b 100%); border:1px solid rgba(255,255,255,0.18);' },
+        { id: 'scheduler', label: '스케줄러', icon: 'clock', iconSize: 28, squircleStyle: 'background:#d97706;' },
+        { id: 'usage', label: '토큰', icon: 'chart', iconSize: 28, squircleStyle: 'background:#14b8a6;' },
+        { id: 'debug', label: '디버그', icon: 'debug', iconSize: 28, squircleStyle: 'background:#334155; border:1px solid rgba(255,255,255,0.15);' },
+        { id: 'settings', label: '설정', icon: 'settings', iconSize: 28, squircleStyle: 'background:#64748b;' },
+    ];
+    const HOME_APP_CATALOG_MAP = Object.fromEntries(HOME_APP_CATALOG.map(app => [app.id, app]));
+    const DEFAULT_HOME_APP_ORDER = Object.freeze(HOME_APP_CATALOG.map(app => app.id));
+
+    function normalizeHomeAppOrder(rawList) {
+        const validSet = new Set(DEFAULT_HOME_APP_ORDER);
+        const seen = new Set();
+        const result = [];
+        if (Array.isArray(rawList)) {
+            for (const item of rawList) {
+                if (typeof item === 'string' && validSet.has(item) && !seen.has(item)) {
+                    seen.add(item);
+                    result.push(item);
+                }
+            }
+        }
+        for (const id of DEFAULT_HOME_APP_ORDER) {
+            if (!seen.has(id)) {
+                seen.add(id);
+                result.push(id);
+            }
+        }
+        return result;
+    }
+
+    function loadHomeAppOrder() {
+        try {
+            if (typeof localStorage === 'undefined') return [...DEFAULT_HOME_APP_ORDER];
+            const raw = localStorage.getItem(STORAGE_KEY_HOME_APP_ORDER);
+            if (!raw) return [...DEFAULT_HOME_APP_ORDER];
+            return normalizeHomeAppOrder(JSON.parse(raw));
+        } catch (_) {
+            return [...DEFAULT_HOME_APP_ORDER];
+        }
+    }
+
+    function saveHomeAppOrder(order) {
+        const normalized = normalizeHomeAppOrder(order);
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem(STORAGE_KEY_HOME_APP_ORDER, JSON.stringify(normalized));
+            }
+        } catch (_) {}
+        return normalized;
+    }
+
+    function moveHomeAppOrder(order, fromIndex, toIndex) {
+        const list = Array.isArray(order) ? [...order] : [...DEFAULT_HOME_APP_ORDER];
+        const from = Number(fromIndex);
+        const to = Number(toIndex);
+        if (!Number.isInteger(from) || !Number.isInteger(to)) return list;
+        if (from < 0 || from >= list.length || to < 0 || to >= list.length || from === to) return list;
+        const [moved] = list.splice(from, 1);
+        list.splice(to, 0, moved);
+        return list;
+    }
+
+    function swapHomeAppOrder(order, indexA, indexB) {
+        const list = Array.isArray(order) ? [...order] : [...DEFAULT_HOME_APP_ORDER];
+        const a = Number(indexA);
+        const b = Number(indexB);
+        if (!Number.isInteger(a) || !Number.isInteger(b)) return list;
+        if (a < 0 || a >= list.length || b < 0 || b >= list.length || a === b) return list;
+        const tmp = list[a];
+        list[a] = list[b];
+        list[b] = tmp;
+        return list;
+    }
 
     function _readDraftMap() {
         try {
@@ -812,6 +895,9 @@
         activePersonaId: null,
         currentTimeStr: '12:00',
         currentDateStr: '1월 1일 월요일',
+        homeEditMode: false,
+        homeSwapSelectedApp: null,
+        homeAppOrder: loadHomeAppOrder(),
 
         // 알림 배너
         notificationBanner: null,
@@ -2543,6 +2629,7 @@
     // --- OS 내비게이션 라우터 ---
     function launchApp(appName, params = {}) {
         playSound('tap');
+        resetHomeEditMode();
         state.appHistory.push(appName);
         state.currentApp = appName;
         if (appName !== 'messages') {
@@ -2939,6 +3026,7 @@
 
     function goHome() {
         playSound('tap');
+        resetHomeEditMode();
         if (state.currentApp === 'talk') endTalkSession();
         state.appHistory = ['home'];
         state.currentApp = 'home';
@@ -2964,6 +3052,11 @@
 
     function goBack() {
         playSound('tap');
+        if (state.currentApp === 'home' && state.homeEditMode) {
+            resetHomeEditMode();
+            render(true);
+            return;
+        }
         if (state.galleryViewerModal?.open) {
             state.galleryViewerModal = null;
             render();
@@ -5733,7 +5826,7 @@
             .rt-home-bar-zone:hover .rt-home-pill { background: var(--rt-home-pill-hover, rgba(255, 255, 255, 0.7)); width: 145px; }
 
             /* 홈 화면 위젯 & 앱 그리드 */
-            .rt-home-screen { padding: 18px 18px 20px 18px; display: flex; flex-direction: column; gap: 16px; height: 100%; justify-content: flex-start; }
+            .rt-home-screen { padding: 18px 18px 20px 18px; display: flex; flex-direction: column; gap: 16px; min-height: 100%; justify-content: flex-start; min-width: 0; }
             .rt-widget-clock-box {
                 background: var(--rt-card-bg); backdrop-filter: blur(16px); border: 1px solid var(--rt-border);
                 border-radius: 28px; padding: 20px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 10px 25px rgba(0,0,0,0.3);
@@ -5742,9 +5835,95 @@
             .rt-widget-date { font-size: 13px; font-weight: 600; color: var(--rt-primary); margin-top: 4px; }
             .rt-widget-weather { font-size: 12px; color: var(--rt-sub); margin-top: 6px; display: flex; align-items: center; gap: 6px; }
 
-            .rt-app-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 10px; padding: 6px 0; }
-            .rt-app-icon-item { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; transition: transform 0.15s ease; position: relative; }
+            .rt-home-order-bar {
+                display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
+                min-width: 0; margin: -4px 0 -8px;
+            }
+            .rt-home-order-bar.is-editing {
+                justify-content: space-between; padding: 8px 10px; border-radius: 14px;
+                background: var(--rt-surface); border: 1px solid var(--rt-border-light);
+                margin: -2px 0 -6px;
+            }
+            .rt-home-order-hint {
+                font-size: 11px; font-weight: 600; color: var(--rt-sub);
+                min-width: 0; flex: 1 1 auto; line-height: 1.35;
+            }
+            .rt-home-order-actions {
+                display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+            }
+            .rt-home-order-btn {
+                display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+                padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+                background: var(--rt-surface); border: 1px solid var(--rt-border);
+                color: var(--rt-sub); cursor: pointer; white-space: nowrap; flex-shrink: 0;
+                transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+            }
+            .rt-home-order-btn:hover { background: var(--rt-surface-2); color: var(--rt-text-light); border-color: var(--rt-border-light); }
+            .rt-home-order-btn:active { transform: scale(0.96); }
+            .rt-home-order-btn:focus-visible { outline: 2px solid var(--rt-primary); outline-offset: 2px; }
+            .rt-home-order-btn.is-primary {
+                background: var(--rt-primary); border-color: var(--rt-primary); color: #fff;
+            }
+            .rt-home-order-btn.is-primary:hover { background: var(--rt-primary-hover); border-color: var(--rt-primary-hover); color: #fff; }
+            .rt-home-order-bar.is-editing .rt-home-order-btn:not(.is-primary) {
+                background: var(--rt-surface-2); color: var(--rt-text); border-color: var(--rt-border-light);
+            }
+
+            .rt-app-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 10px; padding: 6px 0; position: relative; }
+            .rt-app-icon-item {
+                display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer;
+                transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+                position: relative; min-width: 0; border-radius: 18px; padding: 4px 2px; border: 1.5px solid transparent;
+            }
             .rt-app-icon-item:active { transform: scale(0.9); }
+            .rt-app-icon-item:focus-visible { outline: 2px solid var(--rt-primary); outline-offset: 2px; }
+            .rt-app-icon-item.is-editing {
+                border: 1.5px dashed var(--rt-primary);
+                background: var(--rt-surface);
+                touch-action: none;
+                -webkit-user-select: none;
+                user-select: none;
+                cursor: grab;
+            }
+            .rt-app-icon-item.is-editing:active { transform: none; }
+            .rt-app-icon-item.is-editing .rt-app-squircle { animation: rtAppWiggle 0.32s ease-in-out infinite alternate; }
+            .rt-app-icon-item.is-swap-selected {
+                border: 2px solid var(--rt-primary);
+                background: var(--rt-surface-2);
+                box-shadow: 0 0 0 3px var(--rt-border-light), 0 6px 16px rgba(0, 0, 0, 0.22);
+                transform: scale(1.04);
+            }
+            .rt-app-icon-item.is-swap-selected .rt-app-squircle { animation: none; }
+            .rt-app-icon-item.is-dragging {
+                z-index: 20;
+                cursor: grabbing;
+                transition: none;
+                border: 2px solid var(--rt-primary);
+                background: var(--rt-surface-2);
+                box-shadow: 0 14px 28px rgba(0, 0, 0, 0.35);
+                pointer-events: none;
+                will-change: transform;
+            }
+            .rt-app-icon-item.is-dragging .rt-app-squircle { animation: none; }
+            .rt-app-icon-item.is-drop-target {
+                border: 2px solid var(--rt-accent);
+                background: var(--rt-surface-3);
+                box-shadow: 0 0 0 2px var(--rt-primary);
+                transform: scale(1.03);
+            }
+            .rt-home-screen.is-home-dragging,
+            .rt-home-screen.is-home-dragging * {
+                cursor: grabbing !important;
+                -webkit-user-select: none;
+                user-select: none;
+            }
+            @keyframes rtAppWiggle {
+                0% { transform: rotate(-1.2deg); }
+                100% { transform: rotate(1.2deg); }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .rt-app-icon-item.is-editing .rt-app-squircle { animation: none; }
+            }
             .rt-app-squircle {
                 width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center;
                 font-size: 24px; position: relative; color: #fff;
@@ -5754,7 +5933,7 @@
             .rt-os-window svg { vertical-align: middle; }
             .rt-app-header-title svg { vertical-align: -2px; margin-right: 2px; }
             button svg, .rt-btn svg { vertical-align: -2px; }
-            .rt-app-label { font-size: 11px; font-weight: 500; color: var(--rt-text); text-align: center; white-space: nowrap; }
+            .rt-app-label { font-size: 11px; font-weight: 500; color: var(--rt-text); text-align: center; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
             .rt-app-badge {
                 position: absolute; top: -3px; right: -3px; background: #ef4444; color: #fff;
                 font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 10px; border: 2px solid var(--rt-screen-bg);
@@ -6670,6 +6849,219 @@
     }
     window.visualViewport?.addEventListener('resize', updateKeyboardInset);
 
+    // --- 홈 화면 앱 배치 편집 (포인터 드래그 & 탭 스왑) ---
+    let _homeDragSession = null;
+    let homeDragRenderPending = false;
+    let _suppressHomeClickUntil = 0;
+
+    function cleanupHomeDragSession() {
+        if (!_homeDragSession) return;
+        const session = _homeDragSession;
+        _homeDragSession = null;
+        if (typeof session.cleanup === 'function') {
+            session.cleanup();
+        }
+    }
+
+    function resetHomeEditMode() {
+        cleanupHomeDragSession();
+        state.homeEditMode = false;
+        state.homeSwapSelectedApp = null;
+    }
+
+    function findHomeDropTarget(clientX, clientY, draggedEl) {
+        if (typeof document !== 'undefined' && typeof document.elementsFromPoint === 'function') {
+            const hits = document.elementsFromPoint(clientX, clientY);
+            for (const hit of hits) {
+                const slot = hit && typeof hit.closest === 'function' ? hit.closest('.rt-app-icon-item[data-app]') : null;
+                if (slot && slot !== draggedEl) return slot;
+            }
+        }
+        if (typeof document !== 'undefined') {
+            const slots = document.querySelectorAll('.rt-app-icon-item[data-app]');
+            for (const slot of slots) {
+                if (slot === draggedEl) continue;
+                const rect = slot.getBoundingClientRect();
+                if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+                    return slot;
+                }
+            }
+        }
+        return null;
+    }
+
+    function handleHomeEditTap(appId) {
+        if (!state.homeEditMode || !appId) return;
+        const normalized = normalizeHomeAppOrder(state.homeAppOrder);
+        const tappedIdx = normalized.indexOf(appId);
+        if (tappedIdx < 0) return;
+
+        if (!state.homeSwapSelectedApp) {
+            state.homeSwapSelectedApp = appId;
+            playSound('tap');
+            render(true);
+            return;
+        }
+        if (state.homeSwapSelectedApp === appId) {
+            state.homeSwapSelectedApp = null;
+            playSound('tap');
+            render(true);
+            return;
+        }
+        const selectedIdx = normalized.indexOf(state.homeSwapSelectedApp);
+        if (selectedIdx >= 0) {
+            state.homeAppOrder = saveHomeAppOrder(swapHomeAppOrder(normalized, selectedIdx, tappedIdx));
+        }
+        state.homeSwapSelectedApp = null;
+        playSound('tap');
+        render(true);
+    }
+
+    function startHomeAppPointerDrag(e, item, gridEl) {
+        if (!state.homeEditMode || !item) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (_homeDragSession) return;
+
+        const fromAppId = item.dataset.app;
+        const initialOrder = normalizeHomeAppOrder(state.homeAppOrder);
+        if (initialOrder.indexOf(fromAppId) < 0) return;
+
+        const pointerId = e.pointerId;
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const homeScreenEl = gridEl && typeof gridEl.closest === 'function' ? gridEl.closest('.rt-home-screen') : null;
+        let isDragging = false;
+        let currentDropTarget = null;
+        let cleaned = false;
+
+        if (e.pointerType === 'mouse' && e.cancelable) {
+            e.preventDefault();
+        }
+        if (gridEl && typeof gridEl.setPointerCapture === 'function' && pointerId !== undefined) {
+            try { gridEl.setPointerCapture(pointerId); } catch (_) {}
+        }
+
+        const setDropTarget = (nextTarget) => {
+            if (currentDropTarget === nextTarget) return;
+            if (currentDropTarget) currentDropTarget.classList.remove('is-drop-target');
+            currentDropTarget = nextTarget || null;
+            if (currentDropTarget) currentDropTarget.classList.add('is-drop-target');
+        };
+
+        const cleanup = () => {
+            if (cleaned) return;
+            cleaned = true;
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', onPointerUp);
+            window.removeEventListener('pointercancel', onPointerCancel);
+            window.removeEventListener('keydown', onKeyDown);
+            window.removeEventListener('blur', onCancel);
+            if (gridEl) {
+                gridEl.removeEventListener('lostpointercapture', onLostCapture);
+                if (typeof gridEl.releasePointerCapture === 'function' && pointerId !== undefined) {
+                    try {
+                        if (typeof gridEl.hasPointerCapture !== 'function' || gridEl.hasPointerCapture(pointerId)) {
+                            gridEl.releasePointerCapture(pointerId);
+                        }
+                    } catch (_) {}
+                }
+            }
+            item.classList.remove('is-dragging');
+            item.style.transform = '';
+            setDropTarget(null);
+            if (homeScreenEl) homeScreenEl.classList.remove('is-home-dragging');
+        };
+
+        const session = {
+            pointerId,
+            get isDragging() { return isDragging; },
+            cleanup
+        };
+        _homeDragSession = session;
+
+        const onPointerMove = (ev) => {
+            if (_homeDragSession !== session) return;
+            if (pointerId !== undefined && ev.pointerId !== pointerId) return;
+            const dx = ev.clientX - startX;
+            const dy = ev.clientY - startY;
+            if (!isDragging) {
+                if (Math.hypot(dx, dy) <= 8) return;
+                isDragging = true;
+                item.classList.add('is-dragging');
+                if (homeScreenEl) homeScreenEl.classList.add('is-home-dragging');
+                if (state.homeSwapSelectedApp) {
+                    state.homeSwapSelectedApp = null;
+                    if (gridEl) {
+                        gridEl.querySelectorAll('.rt-app-icon-item.is-swap-selected').forEach(el => el.classList.remove('is-swap-selected'));
+                    }
+                }
+            }
+            if (ev.cancelable) ev.preventDefault();
+            item.style.transform = `translate(${dx}px, ${dy}px) scale(1.08)`;
+            const targetSlot = findHomeDropTarget(ev.clientX, ev.clientY, item);
+            setDropTarget(targetSlot);
+        };
+
+        const onPointerUp = (ev) => {
+            if (_homeDragSession !== session) return;
+            if (pointerId !== undefined && ev.pointerId !== pointerId) return;
+            const wasDragging = isDragging;
+            const dropSlot = wasDragging
+                ? (currentDropTarget || findHomeDropTarget(ev.clientX, ev.clientY, item))
+                : null;
+            _suppressHomeClickUntil = Date.now() + 120;
+            cleanupHomeDragSession();
+
+            if (wasDragging) {
+                if (dropSlot) {
+                    const targetAppId = dropSlot.dataset.app;
+                    const curOrder = normalizeHomeAppOrder(state.homeAppOrder);
+                    const curFrom = curOrder.indexOf(fromAppId);
+                    const toIndex = curOrder.indexOf(targetAppId);
+                    if (curFrom >= 0 && toIndex >= 0 && curFrom !== toIndex) {
+                        state.homeAppOrder = saveHomeAppOrder(moveHomeAppOrder(curOrder, curFrom, toIndex));
+                        playSound('tap');
+                    }
+                }
+                state.homeSwapSelectedApp = null;
+                render(true);
+            } else {
+                handleHomeEditTap(fromAppId);
+            }
+        };
+
+        const onCancel = () => {
+            if (_homeDragSession !== session) return;
+            cleanupHomeDragSession();
+            if (homeDragRenderPending) render(true);
+        };
+
+        const onPointerCancel = (ev) => {
+            if (pointerId !== undefined && ev.pointerId !== pointerId) return;
+            onCancel();
+        };
+
+        const onLostCapture = (ev) => {
+            if (pointerId !== undefined && ev.pointerId !== pointerId) return;
+            onCancel();
+        };
+
+        const onKeyDown = (ev) => {
+            if (ev.key === 'Escape') {
+                onCancel();
+            }
+        };
+
+        window.addEventListener('pointermove', onPointerMove, { passive: false });
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onPointerCancel);
+        window.addEventListener('keydown', onKeyDown);
+        window.addEventListener('blur', onCancel);
+        if (gridEl) {
+            gridEl.addEventListener('lostpointercapture', onLostCapture);
+        }
+    }
+
     // --- 메인 렌더 함수 (Main Render) ---
     function render(force = false) {
         if (!isWindowOpen) return;
@@ -6680,6 +7072,13 @@
             rissomeRenderPending = true;
             return;
         }
+        if (!force && _homeDragSession &&
+            !state.incomingCall && !state.activeCall && !state.activeGroupCall && !state.editorView?.open) {
+            homeDragRenderPending = true;
+            return;
+        }
+        if (_homeDragSession) cleanupHomeDragSession();
+        homeDragRenderPending = false;
         rissomeRenderPending = false;
         injectStyles();
 
@@ -7881,6 +8280,40 @@
         const personaName = activePersona ? activePersona.name : '유저';
         const backendVer = getBackendVersion(state.healthStatus);
         const backendOutdated = isBackendVersionOutdated(state.healthStatus);
+        const orderedAppIds = normalizeHomeAppOrder(state.homeAppOrder);
+        state.homeAppOrder = orderedAppIds;
+        const isEditMode = !!state.homeEditMode;
+        const selectedSwapApp = isEditMode && state.homeSwapSelectedApp && HOME_APP_CATALOG_MAP[state.homeSwapSelectedApp]
+            ? HOME_APP_CATALOG_MAP[state.homeSwapSelectedApp]
+            : null;
+        const editHintText = selectedSwapApp
+            ? `${selectedSwapApp.label} 선택됨 · 교체할 앱을 탭하세요`
+            : '드래그 또는 탭으로 순서 변경';
+
+        const appItemsHtml = orderedAppIds.map((appId, idx) => {
+            const app = HOME_APP_CATALOG_MAP[appId];
+            if (!app) return '';
+            const isSelected = isEditMode && state.homeSwapSelectedApp === app.id;
+            const badgeHtml = app.id === 'messages' && totalUnread > 0
+                ? `<div class="rt-app-badge">${totalUnread}</div>`
+                : '';
+            const itemClasses = [
+                'rt-app-icon-item',
+                isEditMode ? 'is-editing' : '',
+                isSelected ? 'is-swap-selected' : '',
+            ].filter(Boolean).join(' ');
+            const ariaLabel = isEditMode
+                ? `${app.label} 앱 순서 편집 (${idx + 1}번째)`
+                : `${app.label} 앱 열기`;
+            return `
+                    <div class="${itemClasses}" data-app="${escapeHtml(app.id)}" data-app-index="${idx}" role="button" tabindex="0" aria-label="${escapeHtml(ariaLabel)}"${isEditMode ? ` aria-pressed="${isSelected ? 'true' : 'false'}"` : ''}>
+                        <div class="rt-app-squircle" style="${app.squircleStyle}">
+                            ${svgIcon(app.icon, app.iconSize, 'white')}
+                            ${badgeHtml}
+                        </div>
+                        <span class="rt-app-label">${escapeHtml(app.label)}</span>
+                    </div>`;
+        }).join('');
 
         return `
             <div class="rt-home-screen">
@@ -7914,92 +8347,20 @@
                     </button>
                 ` : ''}
 
+                <div class="rt-home-order-bar${isEditMode ? ' is-editing' : ''}" id="rt-home-order-bar">
+                    ${isEditMode ? `
+                        <span class="rt-home-order-hint" id="rt-home-order-hint">${escapeHtml(editHintText)}</span>
+                        <div class="rt-home-order-actions">
+                            <button type="button" id="rt-home-order-reset-btn" class="rt-home-order-btn">기본 순서</button>
+                            <button type="button" id="rt-home-order-done-btn" class="rt-home-order-btn is-primary">완료</button>
+                        </div>
+                    ` : `
+                        <button type="button" id="rt-home-edit-order-btn" class="rt-home-order-btn">${svgIcon('sliders', 12)} 배치 편집</button>
+                    `}
+                </div>
+
                 <!-- 12대 앱 그리드 (4x3 대칭) -->
-                <div class="rt-app-grid">
-                    <div class="rt-app-icon-item" data-app="messages">
-                        <div class="rt-app-squircle" style="background:#3b82f6;">
-                            ${svgIcon("message",28,"white")}
-                            ${totalUnread > 0 ? `<div class="rt-app-badge">${totalUnread}</div>` : ''}
-                        </div>
-                        <span class="rt-app-label">메시지</span>
-                    </div>
-
-                    <div class="rt-app-icon-item" data-app="talk">
-                        <div class="rt-app-squircle" style="background:#ec4899;">
-                            ${svgIcon("theater",28,"white")}
-                        </div>
-                        <span class="rt-app-label">대화</span>
-                    </div>
-
-                    <div class="rt-app-icon-item" data-app="feed">
-                        <div class="rt-app-squircle" style="background:#e1306c;">
-                            ${svgIcon("camera",28,"white")}
-                        </div>
-                        <span class="rt-app-label">RisuGram</span>
-                    </div>
-
-                    <div class="rt-app-icon-item" data-app="phone">
-                        <div class="rt-app-squircle" style="background:#10b981;">
-                            ${svgIcon("phone",28,"white")}
-                        </div>
-                        <span class="rt-app-label">전화</span>
-                    </div>
-
-                    <div class="rt-app-icon-item" data-app="contacts">
-                        <div class="rt-app-squircle" style="background:#8b5cf6;">
-                            ${svgIcon("contacts",28,"white")}
-                        </div>
-                        <span class="rt-app-label">연락처</span>
-                    </div>
-
-                    <div class="rt-app-icon-item" data-app="gallery">
-                        <div class="rt-app-squircle" style="background:#06b6d4;">
-                            ${svgIcon("gallery",28,"white")}
-                        </div>
-                        <span class="rt-app-label">갤러리</span>
-                    </div>
-
-                    <div class="rt-app-icon-item" data-app="sumone">
-                        <div class="rt-app-squircle" style="background:#fb923c;">
-                            ${svgIcon("heart",28,"white")}
-                        </div>
-                        <span class="rt-app-label">커플문답</span>
-                    </div>
-
-                    <div class="rt-app-icon-item" data-app="settings">
-                        <div class="rt-app-squircle" style="background:#64748b;">
-                            ${svgIcon("settings",28,"white")}
-                        </div>
-                        <span class="rt-app-label">설정</span>
-                    </div>
-
-                    <div class="rt-app-icon-item" data-app="scheduler">
-                        <div class="rt-app-squircle" style="background:#d97706;">
-                            ${svgIcon("clock",28,"white")}
-                        </div>
-                        <span class="rt-app-label">스케줄러</span>
-                    </div>
-
-                    <div class="rt-app-icon-item" data-app="debug">
-                        <div class="rt-app-squircle" style="background:#334155; border:1px solid rgba(255,255,255,0.15);">
-                            ${svgIcon("debug",28,"white")}
-                        </div>
-                        <span class="rt-app-label">디버그</span>
-                    </div>
-
-                    <div class="rt-app-icon-item" data-app="usage">
-                        <div class="rt-app-squircle" style="background:#14b8a6;">
-                            ${svgIcon("chart",28,"white")}
-                        </div>
-                        <span class="rt-app-label">토큰</span>
-                    </div>
-
-                    <div class="rt-app-icon-item" data-app="rix">
-                        <div class="rt-app-squircle" style="background:linear-gradient(145deg, #18181b 0%, #09090b 100%); border:1px solid rgba(255,255,255,0.18);">
-                            ${svgIcon("rix",26,"white")}
-                        </div>
-                        <span class="rt-app-label">riX</span>
-                    </div>
+                <div class="rt-app-grid${isEditMode ? ' is-editing' : ''}" id="rt-home-app-grid">${appItemsHtml}
                 </div>
             </div>
         `;
@@ -15439,9 +15800,61 @@
             render();
         };
 
-        // 앱 아이콘 클릭
+        // 홈 화면 앱 배치 편집 컨트롤
+        const homeEditOrderBtn = document.getElementById('rt-home-edit-order-btn');
+        if (homeEditOrderBtn) {
+            homeEditOrderBtn.onclick = () => {
+                cleanupHomeDragSession();
+                state.homeEditMode = true;
+                state.homeSwapSelectedApp = null;
+                playSound('tap');
+                render(true);
+            };
+        }
+        const homeResetOrderBtn = document.getElementById('rt-home-order-reset-btn');
+        if (homeResetOrderBtn) {
+            homeResetOrderBtn.onclick = () => {
+                cleanupHomeDragSession();
+                state.homeAppOrder = saveHomeAppOrder(DEFAULT_HOME_APP_ORDER);
+                state.homeSwapSelectedApp = null;
+                playSound('tap');
+                showToast('기본 앱 순서로 복원되었습니다.');
+                render(true);
+            };
+        }
+        const homeDoneOrderBtn = document.getElementById('rt-home-order-done-btn');
+        if (homeDoneOrderBtn) {
+            homeDoneOrderBtn.onclick = () => {
+                resetHomeEditMode();
+                playSound('tap');
+                render(true);
+            };
+        }
+
+        // 앱 아이콘 클릭 및 편집 모드 드래그/탭 스왑
+        const homeAppGrid = document.getElementById('rt-home-app-grid');
         document.querySelectorAll('.rt-app-icon-item[data-app]').forEach(item => {
-            item.onclick = () => launchApp(item.dataset.app);
+            if (state.homeEditMode) {
+                item.onpointerdown = (e) => startHomeAppPointerDrag(e, item, homeAppGrid);
+                item.onclick = () => {
+                    if (Date.now() < _suppressHomeClickUntil) return;
+                    handleHomeEditTap(item.dataset.app);
+                };
+                item.onkeydown = (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleHomeEditTap(item.dataset.app);
+                    }
+                };
+            } else {
+                item.onclick = () => launchApp(item.dataset.app);
+                item.onkeydown = (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        launchApp(item.dataset.app);
+                    }
+                };
+            }
         });
 
         // '대화' 앱
@@ -23478,6 +23891,10 @@
         state,
         PLUGIN_VERSION,
         MIN_BACKEND_VERSION,
+        DEFAULT_HOME_APP_ORDER,
+        normalizeHomeAppOrder,
+        moveHomeAppOrder,
+        swapHomeAppOrder,
         compareSemver,
         getBackendVersion,
         isBackendVersionOutdated,
@@ -23513,6 +23930,7 @@
     }
 
     async function closeWindow() {
+        resetHomeEditMode();
         leaveAiSettings();
         if (state.currentApp === 'talk') endTalkSession();
         if (state.activeGroupCall) {
@@ -23534,6 +23952,7 @@
     await loadSavedConfig();
 
     await Risu.onUnload(async () => {
+        resetHomeEditMode();
         leaveAiSettings();
         window.visualViewport?.removeEventListener('resize', updateKeyboardInset);
         if (state.activeGroupCall) cleanupGroupCallTimers(state.activeGroupCall);

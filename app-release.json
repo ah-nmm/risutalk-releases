@@ -3,7 +3,7 @@
     "version_code": 2,
     "version_name": "0.2.0",
     "apk_url": "https://github.com/ah-nmm/risutalk-releases/releases/download/v0.2.0/RisuTalk-v0.2.0.apk",
-    "sha256": "0aa0573d9323d2bfe7bac3f09af24ee6145775f390fe2c449a5b21bb37354938",
+    "sha256": "fa65b803667bcf6a64c9e5df14bdc49f1165ecf6320c3a5cc0b0df67808731f5",
     "min_backend_version": "0.4.0",
     "changelog": [
       "홈 앱에 riX(구 트위터) 추가 및 4×3 대칭 그리드 완성",
@@ -13,7 +13,7 @@
       "순수 Compose 이모지 피커 교체, 이미지 뷰어 기기 저장, 커플문답 키패드 가림 수정",
       "인앱 업데이트 알림 및 SHA-256 검증 기반 APK 설치 지원"
     ],
-    "published_at": "2026-12-29T08:20:26Z"
+    "published_at": "2026-12-29T08:42:59Z"
   },
   "plugin": {
     "version": "0.4.0",
