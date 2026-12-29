@@ -1,0 +1,23 @@
+{
+  "android": {
+    "version_code": 2,
+    "version_name": "0.2.0",
+    "apk_url": "https://github.com/ah-nmm/risutalk-releases/releases/download/v0.2.0/RisuTalk-v0.2.0.apk",
+    "sha256": "0aa0573d9323d2bfe7bac3f09af24ee6145775f390fe2c449a5b21bb37354938",
+    "min_backend_version": "0.4.0",
+    "changelog": [
+      "홈 앱에 riX(구 트위터) 추가 및 4×3 대칭 그리드 완성",
+      "캐릭터별 RisuGram/riX 활성화(기본 OFF), 개별 프사·헤더, 프로필 자동교체 및 원클릭 되돌리기 추가",
+      "슬롯별 타 프로바이더 혼합 폴백, 최신 AI 모델 카탈로그, 4계층 파라미터 호환 파이프라인 적용",
+      "자율 핵심 사실 기억 및 Daily Pulse 클리셰 회피·생활감 엔진 추가",
+      "순수 Compose 이모지 피커 교체, 이미지 뷰어 기기 저장, 커플문답 키패드 가림 수정",
+      "인앱 업데이트 알림 및 SHA-256 검증 기반 APK 설치 지원"
+    ],
+    "published_at": "2026-12-29T08:20:26Z"
+  },
+  "plugin": {
+    "version": "0.4.0",
+    "url": "https://risutalk-releases.vercel.app/risutalk.js",
+    "min_backend_version": "0.4.0"
+  }
+}
