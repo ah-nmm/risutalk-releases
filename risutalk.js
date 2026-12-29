@@ -5868,6 +5868,22 @@
             .rt-home-order-bar.is-editing .rt-home-order-btn:not(.is-primary) {
                 background: var(--rt-surface-2); color: var(--rt-text); border-color: var(--rt-border-light);
             }
+            .rt-home-order-preview-grid {
+                display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px;
+                padding: 10px 8px; border-radius: 14px; background: var(--rt-surface-2);
+                border: 1px solid var(--rt-border); min-width: 0; box-sizing: border-box;
+            }
+            .rt-home-order-preview-item {
+                display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0;
+            }
+            .rt-home-order-preview-squircle {
+                width: 28px; height: 28px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+                color: #fff; flex-shrink: 0; box-sizing: border-box;
+            }
+            .rt-home-order-preview-label {
+                font-size: 10px; font-weight: 500; color: var(--rt-text); text-align: center;
+                white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;
+            }
 
             .rt-app-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 10px; padding: 6px 0; position: relative; }
             .rt-app-icon-item {
@@ -8347,17 +8363,15 @@
                     </button>
                 ` : ''}
 
-                <div class="rt-home-order-bar${isEditMode ? ' is-editing' : ''}" id="rt-home-order-bar">
-                    ${isEditMode ? `
+                ${isEditMode ? `
+                    <div class="rt-home-order-bar is-editing" id="rt-home-order-bar">
                         <span class="rt-home-order-hint" id="rt-home-order-hint">${escapeHtml(editHintText)}</span>
                         <div class="rt-home-order-actions">
                             <button type="button" id="rt-home-order-reset-btn" class="rt-home-order-btn">기본 순서</button>
                             <button type="button" id="rt-home-order-done-btn" class="rt-home-order-btn is-primary">완료</button>
                         </div>
-                    ` : `
-                        <button type="button" id="rt-home-edit-order-btn" class="rt-home-order-btn">${svgIcon('sliders', 12)} 배치 편집</button>
-                    `}
-                </div>
+                    </div>
+                ` : ''}
 
                 <!-- 12대 앱 그리드 (4x3 대칭) -->
                 <div class="rt-app-grid${isEditMode ? ' is-editing' : ''}" id="rt-home-app-grid">${appItemsHtml}
@@ -10262,8 +10276,8 @@
             {
                 id: 'theme',
                 icon: svgIcon('palette',20,'white'),
-                title: '테마 & 사운드',
-                desc: '스마트폰 14종 스킨 테마, 타자음 및 효과음 설정',
+                title: '디스플레이 & 사운드',
+                desc: '스마트폰 14종 스킨 테마, 홈 화면 배치, 타자음 및 효과음 설정',
                 accent: 'linear-gradient(135deg, #8b5cf6, #7c3aed)'
             },
             {
@@ -11390,7 +11404,7 @@
         `;
     }
 
-    // 2depth: 🎨 테마 & 사운드
+    // 2depth: 🎨 디스플레이 & 사운드
     function renderSettingsThemeCategory() {
         const themes = [
             { id: 'light-soft-warm', name: '🌸 소프트 웜 파스텔 (따스한 코랄 크림)' },
@@ -11408,12 +11422,25 @@
             { id: 'emerald-mint', name: '🍃 에메랄드 민트 (딥 에메랄드)' },
             { id: 'cyber-violet', name: '🔮 사이버 바이올렛 (네온 바이올렛)' }
         ];
+        const orderedAppIds = normalizeHomeAppOrder(state.homeAppOrder);
+        state.homeAppOrder = orderedAppIds;
+        const previewAppsHtml = orderedAppIds.map(appId => {
+            const app = HOME_APP_CATALOG_MAP[appId];
+            if (!app) return '';
+            return `
+                <div class="rt-home-order-preview-item" data-preview-app="${escapeHtml(app.id)}">
+                    <div class="rt-home-order-preview-squircle" style="${app.squircleStyle}">
+                        ${svgIcon(app.icon, app.id === 'rix' ? 13 : 14, 'white')}
+                    </div>
+                    <span class="rt-home-order-preview-label">${escapeHtml(app.label)}</span>
+                </div>`;
+        }).join('');
 
         return `
             <div style="display:flex; flex-direction:column; height:100%;">
                 <div class="rt-app-header">
-                    <button class="rt-header-btn" id="rt-settings-cat-back">&lt; 설정</button>
-                    <div class="rt-app-header-title">${svgIcon("palette",16)} 테마 & 사운드</div>
+                    <button type="button" class="rt-header-btn" id="rt-settings-cat-back">&lt; 설정</button>
+                    <div class="rt-app-header-title">${svgIcon("palette",16)} 디스플레이 & 사운드</div>
                     <div style="width:40px;"></div>
                 </div>
 
@@ -11421,9 +11448,20 @@
                     <div class="rt-list-card">
                         <b style="font-size:13px; color:var(--rt-text-light);">${svgIcon("palette",14)} 폰 테마 스킨</b>
                         <div style="font-size:11px; color:var(--rt-sub);">스마트폰 UI 전체의 컬러 톤앤매너를 변경합니다.</div>
-                        <select id="rt-theme-select" style="padding:8px; border-radius:8px; background:var(--rt-surface-2); border:1px solid var(--rt-border); color:#fff; margin-top:4px;">
+                        <select id="rt-theme-select" style="width:100%; max-width:100%; box-sizing:border-box; padding:8px; border-radius:8px; background:var(--rt-surface-2); border:1px solid var(--rt-border); color:var(--rt-text-light); margin-top:4px;">
                             ${themes.map(t => `<option value="${t.id}" ${state.currentTheme === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
                         </select>
+                    </div>
+
+                    <div class="rt-list-card" id="rt-settings-home-order-card">
+                        <b style="font-size:13px; color:var(--rt-text-light);">${svgIcon("smartphone",14)} 홈 화면 앱 배치</b>
+                        <div style="font-size:11px; color:var(--rt-sub); line-height:1.45;">홈 화면 4×3 앱 아이콘의 순서를 드래그하거나 탭해서 자유롭게 바꿀 수 있습니다.</div>
+                        <div class="rt-home-order-preview-grid" id="rt-settings-home-order-preview" aria-label="현재 홈 화면 앱 배치 미리보기">${previewAppsHtml}
+                        </div>
+                        <div style="display:flex; gap:8px; margin-top:10px; min-width:0;">
+                            <button type="button" class="rt-btn primary" id="rt-settings-edit-home-order-btn" style="flex:1;">배치 편집</button>
+                            <button type="button" class="rt-btn" id="rt-settings-reset-home-order-btn">기본 순서</button>
+                        </div>
                     </div>
 
                     <div class="rt-list-card" style="display:flex; flex-direction:row; justify-content:space-between; align-items:center;">
@@ -15800,17 +15838,7 @@
             render();
         };
 
-        // 홈 화면 앱 배치 편집 컨트롤
-        const homeEditOrderBtn = document.getElementById('rt-home-edit-order-btn');
-        if (homeEditOrderBtn) {
-            homeEditOrderBtn.onclick = () => {
-                cleanupHomeDragSession();
-                state.homeEditMode = true;
-                state.homeSwapSelectedApp = null;
-                playSound('tap');
-                render(true);
-            };
-        }
+        // 홈 화면 앱 배치 편집 컨트롤 (편집 모드 진입은 설정 → 디스플레이 & 사운드에서 수행)
         const homeResetOrderBtn = document.getElementById('rt-home-order-reset-btn');
         if (homeResetOrderBtn) {
             homeResetOrderBtn.onclick = () => {
@@ -18325,13 +18353,37 @@
             };
         }
 
-        // 테마 및 사운드 설정
+        // 디스플레이 & 사운드 설정
         const themeSelect = document.getElementById('rt-theme-select');
         if (themeSelect) {
             themeSelect.onchange = (e) => {
                 state.currentTheme = e.target.value;
                 document.body.className = `rt-theme-${state.currentTheme}`;
                 saveConfig();
+            };
+        }
+        const settingsEditHomeOrderBtn = document.getElementById('rt-settings-edit-home-order-btn');
+        if (settingsEditHomeOrderBtn) {
+            settingsEditHomeOrderBtn.onclick = () => {
+                cleanupHomeDragSession();
+                state.appHistory = ['home'];
+                state.currentApp = 'home';
+                state.settingsCategory = null;
+                state.homeEditMode = true;
+                state.homeSwapSelectedApp = null;
+                playSound('tap');
+                render(true);
+            };
+        }
+        const settingsResetHomeOrderBtn = document.getElementById('rt-settings-reset-home-order-btn');
+        if (settingsResetHomeOrderBtn) {
+            settingsResetHomeOrderBtn.onclick = () => {
+                cleanupHomeDragSession();
+                state.homeAppOrder = saveHomeAppOrder(DEFAULT_HOME_APP_ORDER);
+                state.homeSwapSelectedApp = null;
+                playSound('tap');
+                showToast('홈 화면 앱 배치를 기본 순서로 초기화했습니다.');
+                render(true);
             };
         }
         const soundToggle = document.getElementById('rt-sound-toggle');
