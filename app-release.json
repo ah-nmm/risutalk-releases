@@ -13,10 +13,10 @@
       "순수 Compose 이모지 피커 교체, 이미지 뷰어 기기 저장, 커플문답 키패드 가림 수정",
       "인앱 업데이트 알림 및 SHA-256 검증 기반 APK 설치 지원"
     ],
-    "published_at": "2026-12-29T09:06:26Z"
+    "published_at": "2026-12-29T09:11:53Z"
   },
   "plugin": {
-    "version": "0.4.0",
+    "version": "0.4.1",
     "url": "https://risutalk-releases.vercel.app/risutalk.js",
     "min_backend_version": "0.4.0"
   }

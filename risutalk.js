@@ -1,12 +1,12 @@
 //@name RisuTalk
 //@display-name 📱 RisuOS (RisuTalk)
-//@version 0.4.0
+//@version 0.4.1
 //@api 3.0
 //@update-url https://risutalk-releases.vercel.app/risutalk.js
 //@description RisuTalk 가상 스마트폰 OS (RisuOS) - 스마트폰 셸, 12대 내장 앱(메시지, RisuGram, riX, 전화, 연락처, 커플문답, 갤러리, 스케줄러, 디버그, 내 정보, 토큰 사용량, 설정), 크로스 프로바이더, 자율 핵심 사실, Daily Pulse, 프로필 자동교체
 
 (async () => {
-    const PLUGIN_VERSION = '0.4.0';
+    const PLUGIN_VERSION = '0.4.1';
     const MIN_BACKEND_VERSION = '0.4.0';
     console.log(`[RisuOS] Initializing Virtual Smartphone OS v${PLUGIN_VERSION}...`);
     const Risu = globalThis.risuai || globalThis.Risuai;
